@@ -13,6 +13,25 @@ node server.js
 
 打開 http://localhost:5180 。
 
+## GitHub Pages
+
+推送到 `main` 後，GitHub Actions 會自動建置並部署靜態試玩版：
+
+`https://harry1667.github.io/haquaso-game/`
+
+第一次部署前，請到 Repository 的 **Settings → Pages**，將 **Build and deployment → Source** 設成 **GitHub Actions**。部署完成後可在 Actions 頁面查看網址。
+
+Pages 版包含遊戲、模型、音效和 Three.js，但 GitHub Pages 不會執行 `server.js`，所以 AI 鍛造與立體模型生成功能無法使用；仍可用內建預設武器試玩。網址加上 `?demo=1` 可略過開場流程。
+
+本機產生 Pages 靜態檔：
+
+```bash
+npm ci
+npm run build:pages
+```
+
+輸出在 `dist/`。
+
 | 按鍵 | 功能 |
 |---|---|
 | W A S D | 移動 |
