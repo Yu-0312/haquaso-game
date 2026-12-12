@@ -191,3 +191,66 @@ body:has(.f-panel:not([hidden])) .f-toast { max-width: 100%; box-sizing: border-
 /* 多了這一排（約 50px），畫布再矮一點，整個面板才維持一個畫面看完 */
 .f-drawwrap, .f-camwrap { max-height: max(120px, min(46vh, calc(96vh - 420px))); }
 @media (max-width: 520px) { .f-presets { flex-wrap: wrap; } .f-presetlabel { flex-basis: 100%; } }
+/* ---------- 魔晶錢包（crystals.js）：右上角顯示身上有多少魔晶 ---------- */
+.f-wallet-hud { position: absolute; top: 14px; right: 16px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(12, 18, 32, .72); border: 1px solid rgba(155, 231, 255, .38); color: #e8f6ff; font-size: 14px; font-weight: 800; pointer-events: none; }
+.f-wallet-hud b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.f-wallet-hud small { font-size: 11px; font-weight: 700; color: #9fc3da; }
+.f-wallet-hud.f-wallet-bump { animation: f-wallet-bump .35s ease-out; }
+@keyframes f-wallet-bump { 0% { transform: scale(1); } 40% { transform: scale(1.14); background: rgba(60, 120, 160, .9); } 100% { transform: scale(1); } }
+.f-wallet .f-gem, .f-wallet-hud .f-gem { color: #9be7ff; }
+.f-wallet-poor { opacity: .75; }
+
+/* 打倒怪物的「◆ +2 魔晶」 */
+.f-plunder { position: absolute; top: 62px; right: 16px; padding: 4px 10px; border-radius: 8px; background: rgba(12, 18, 32, .78);
+  color: #9be7ff; font-size: 14px; font-weight: 800; pointer-events: none; animation: f-plunder-in .3s ease-out; }
+.f-plunder[hidden] { display: none; }
+@keyframes f-plunder-in { from { transform: translateY(-6px); opacity: 0; } }
+
+/* 從怪物身上飛向錢包的魔晶 */
+.f-crystal-fly { position: absolute; top: 0; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; color: #9be7ff; font-size: 16px;
+  font-weight: 900; pointer-events: none; text-shadow: 0 0 8px rgba(155, 231, 255, .9); will-change: transform, opacity; }
+
+/* 卡關保險掉在地上的東西（rescue.js） */
+.f-pickup { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 8px; border-radius: 10px;
+  background: rgba(12, 18, 32, .82); border: 1px solid rgba(255, 210, 63, .55); color: #fff4c2; font-size: 11px; font-weight: 800; pointer-events: none;
+  transform: translate(-100px, -100px); }
+.f-pickup-icon { font-size: 18px; line-height: 1; }
+
+/* ---------- 祭壇交換所（altar.js）：原本的鍛造台改成用魔晶換裝備 ---------- */
+.f-altar { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(6, 9, 18, .66); }
+.f-altar[hidden] { display: none !important; }
+.f-altar-box { width: min(940px, 96vw); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 16px;
+  border-radius: 18px; background: #141a2e; border: 2px solid #3a4a7a; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); color: #eef1f8; }
+.f-altar-head { display: flex; align-items: center; gap: 14px; }
+.f-altar-head h2 { margin: 2px 0 0; font-size: 22px; }
+.f-altar-eyebrow { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #9be7ff; }
+.f-altar-head .f-wallet { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 6px 12px; border-radius: 999px;
+  background: rgba(155, 231, 255, .12); font-size: 14px; font-weight: 800; }
+.f-altar-head .f-wallet b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.f-altar-head .f-wallet small { font-size: 11px; color: #9fc3da; }
+.f-altar-close { width: 32px; height: 32px; flex: none; border: 0; border-radius: 8px; background: #2a3350; color: #cfd8ea; font-size: 15px; font-weight: 800; cursor: pointer; }
+.f-altar-close:hover { background: #38436a; }
+.f-altar-lead { margin: 0; font-size: 13px; line-height: 1.6; color: #b9c3da; }
+.f-altar-lead b { color: #9be7ff; }
+.f-altar-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.f-altar-card { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #1b2440; border: 1px solid #2c3860; }
+.f-altar-card.f-altar-owned { opacity: .62; }
+.f-altar-icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: #243052; font-size: 20px; }
+.f-altar-copy { flex: 1 1 auto; min-width: 0; }
+.f-altar-title { display: flex; align-items: center; gap: 6px; }
+.f-altar-title h3 { margin: 0; font-size: 15px; }
+.f-altar-tag { padding: 1px 6px; border-radius: 999px; background: rgba(255, 210, 63, .16); color: #ffd23f; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.f-altar-stat { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: #8fb4ff; }
+.f-altar-desc { margin: 3px 0 0; font-size: 12px; line-height: 1.5; color: #a9b0c7; }
+.f-altar-buy { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.f-price { font-size: 13px; font-weight: 800; color: #9be7ff; white-space: nowrap; }
+.f-price-short { color: #ff8b7a; }
+.f-altar-buy button { padding: 5px 12px; border: 0; border-radius: 8px; background: #3d6df0; color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; }
+.f-altar-buy button:hover:not(:disabled) { background: #5280ff; }
+.f-altar-buy button:disabled { background: #2a3350; color: #7d8bab; cursor: default; }
+.f-altar-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: #8b96b4; }
+.f-altar-foot b { color: #cfd8ea; }
+/* 右下角的祭壇入口：身上魔晶夠換一樣東西時會亮起來 */
+.f-forgebtn.f-ready { border-color: #9be7ff; box-shadow: 0 0 0 2px rgba(155, 231, 255, .35), 0 0 14px rgba(155, 231, 255, .45); }
+.f-forgebtn.f-ready b { color: #9be7ff; }

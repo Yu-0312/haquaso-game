@@ -174,7 +174,7 @@ async function checkUtilityMix() {
     f.ctx.advance(2); assert.equal(f.fx().length, once);
   }
   result.push('普通終結依真weapon排0／1.03／1.84秒聲段，單場最多6聲部、多殺不疊、取消停止未來音');
-  for (const reason of ['mute', 'hidden', 'zero', 'forge', 'terminal']) {
+  for (const reason of ['mute', 'hidden', 'zero', 'altar', 'terminal']) {
     const f = await harness(); f.game.paused = true;
     const before = f.fx().length;
     f.game.events.emit('combat:finisher:start', { weapon: { attackStyle: 'slash' }, duration: 2.65 });
@@ -183,7 +183,7 @@ async function checkUtilityMix() {
     if (reason === 'mute') await f.mute.dispatch('click');
     if (reason === 'hidden') { f.document.hidden = true; await f.document.dispatch('visibilitychange'); }
     if (reason === 'zero') { f.effects.value = '0'; await f.effects.dispatch('input'); }
-    if (reason === 'forge') f.game.events.emit('forge:open', {});
+    if (reason === 'altar') f.game.events.emit('altar:open', {});
     if (reason === 'terminal') f.game.events.emit('game:won', {});
     f.ctx.advance(0.03);
     assert.ok(phrase.every((source) => !source.active), `${reason}也要取消尚未開始的終擊和尾韻`);

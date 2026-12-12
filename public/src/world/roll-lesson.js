@@ -122,6 +122,8 @@ export function createRollLesson(game, player, cameraRig, root) {
   }
 
   game.events.on('forge:open', () => finish(false));
+  game.events.on('altar:open', () => finish(false));
+  game.events.on('quiz:open', () => finish(false));
   for (const name of ['game:won', 'game:lost', 'player:died']) game.events.on(name, () => finish(false));
 
   return {

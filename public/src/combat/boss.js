@@ -691,6 +691,12 @@ export function updateBoss(m, dt, game) {
   if (state.phase === 'windup') {
     state.timer -= dt;
     m.model.setPose(state.attack, 'windup', 1 - state.timer / WINDUPS[state.attack]);
+    // 打題：前搖倒數到一半跳一題，一場魔王戰問一段就夠，不會每一招都跳。
+    // 答對由 quiz 模組給主角幾秒無敵（這一下打不到），答錯就照常吃傷害、翻滾也擋不住。
+    const total = WINDUPS[state.attack];
+    if (state.timer <= total * 0.5 && state.timer > 0 && game.quiz?.askBossAttack && game.quiz.askBossAttack(m)) {
+      state.quizzed = true;
+    }
     if (state.timer <= 0) releaseAttack(m, game);
     return;
   }

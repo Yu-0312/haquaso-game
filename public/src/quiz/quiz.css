@@ -1,0 +1,30 @@
+/* 打題：蓋在遊戲畫面上、不影響操作的中間提示框 */
+.q-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 10, 20, .52); pointer-events: auto; z-index: 3; }
+.q-overlay[hidden] { display: none !important; }
+.q-box { width: min(560px, 92vw); padding: 18px 22px 20px; border-radius: 18px; background: #101a2b; border: 2px solid #3f5b8a;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45); animation: q-in .18s ease-out; }
+.q-boss .q-box { border-color: #a63a2e; }
+.q-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.q-kind { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #ffd23f; background: rgba(255, 210, 63, .14); }
+.q-timer { min-width: 56px; text-align: right; font-size: 20px; font-weight: 800; color: #9be7ff; font-variant-numeric: tabular-nums; }
+.q-timer-low { color: #ff7b6b; animation: q-pulse .5s infinite; }
+.q-question { margin: 0 0 12px; font-size: 18px; line-height: 1.55; font-weight: 800; color: #f2f2f5; }
+.q-choices { display: grid; gap: 8px; }
+.q-choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 2px solid #2a3b5c; background: #17223a;
+  color: #e8edf7; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.45; text-align: left; cursor: pointer; transition: border-color .12s, background .12s, transform .08s; }
+.q-choice:hover { border-color: #6f9be0; background: #1d2b48; }
+.q-choice:active { transform: translateY(1px); }
+.q-choice:disabled { cursor: default; opacity: .8; }
+.q-choice.q-right { border-color: #4ade80; background: rgba(74, 222, 128, .16); }
+.q-choice.q-wrong { border-color: #f87171; background: rgba(248, 113, 113, .16); }
+.q-num { flex: none; width: 22px; height: 22px; border-radius: 6px; background: #27354f; font-size: 12px; font-weight: 800; text-align: center; line-height: 22px; color: #b9c8e2; }
+.q-feedback { margin: 12px 0 0; font-size: 14px; line-height: 1.6; font-weight: 600; color: #cbd6ea; }
+.q-feedback b { display: block; margin-bottom: 2px; font-size: 14px; }
+.q-feedback-right b { color: #4ade80; }
+.q-feedback-wrong b { color: #ff8b7a; }
+.q-bar { height: 4px; margin-top: 14px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.q-bar-fill { height: 100%; width: 100%; background: #9be7ff; transition: width .1s linear; }
+.q-note { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: #7d8bab; text-align: center; }
+.q-note b { color: #cfd8ea; }
+@keyframes q-in { from { transform: translateY(14px) scale(.98); opacity: 0; } }
+@keyframes q-pulse { 50% { opacity: .45; } }

@@ -49,11 +49,11 @@ export function createHudTips(game, root, cameraRig) {
   }
 
   // 鍛造台打開或遊戲結束時，提示不要留在畫面上。
-  game.events.on('forge:open', () => {
+  game.events.on('altar:open', () => {
     tipSuppressed = true;
     lookTip.hidden = true;
   });
-  game.events.on('forge:close', () => {
+  game.events.on('altar:close', () => {
     tipSuppressed = false;
   });
   for (const name of ['game:won', 'game:lost', 'player:died']) game.events.on(name, endTip);

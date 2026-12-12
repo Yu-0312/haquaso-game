@@ -1,10 +1,13 @@
-// 丙：鍛造與武器。武器物件、武器欄、手上的模型在這個檔案；鍛造台的畫面在 panel.js。
-// 伺服器有 AI 金鑰時，玩家從空手開始，要自己鍛造；沒有金鑰（隊友的電腦）或網址帶 ?dev=1 時，直接給四把測試武器。
+// 丙：武器與祭壇。武器物件、武器欄、手上的模型在這個檔案；祭壇交換所的畫面在 altar.js。
+// 接進 LevelVest 之後不再拍照鍛造：玩家開場就帶著一套做好的裝備，打倒怪物掉「魔晶」，到祭壇按 F 換更好的裝備。
 // 對外的介面（game.inventory、武器物件、事件）定義在 docs/CONTRACT.md。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DEFAULT_DURABILITY, MAX_WEAPONS, WEAPONS_BREAK, STYLE_ICON, STYLE_LABEL, EFFECT_ICON, EFFECT_LABEL, EFFECT_DURABILITY, EFFECT_TIP, healAmount } from '../core/rules.js';
-import { createForgePanel } from './panel.js';
+import { STARTER_KIT, SHOP_ITEMS, CURRENCY } from './catalog.js';
+import { createAltar } from './altar.js';
+import { getBalance, spendCrystals, getTotalEarned, initCrystals, updateCrystals, burstAt } from './crystals.js';
+import { initQuiz, quizOpen, quizStats } from '../quiz/index.js';
 import { initRescue, updateRescue } from './rescue.js';
 import { softType, softify, updateSoft, softPlaneGeometry, SOFT_LENGTH, SOFT_REACH } from './soft.js';
 
@@ -59,7 +62,7 @@ const FIST = { id: 'fist', name: '拳頭', kind: '拳頭', element: '無', attac
 
 let game;
 let bar;
-let panel;
+let altar;
 let toasts;
 let startHint;
 const TOAST_MS = 4500;
@@ -79,22 +82,12 @@ export async function init(g) {
   game = g;
   game.inventory = createInventory();
   if (game.player) game.player.handSlot.add(holder);
-  // 問伺服器有沒有金鑰（不會拿到金鑰內容）
-  let status = { forge: false, model3d: false };
-  try {
-    const res = await fetch('/api/status');
-    if (!res.ok) throw new Error(`伺服器回傳 ${res.status}`);
-    status = await res.json();
-  } catch (err) {
-    console.error('查不到伺服器的鍛造狀態，當成沒有金鑰：', err);
-  }
   const query = new URLSearchParams(location.search);
-  // 網址帶 ?flat=1：只出平面的武器圖，不轉立體（試玩時省錢）
-  if (query.has('flat')) status.model3d = false;
-  const devMode = query.has('dev') || !status.forge;
-  // 示範模式（網址帶 ?demo=1）：上台發表用。跳過開場、武器不會壞、血量不會掉到 30 以下
+  // 示範模式（網址帶 demo）：上台發表用。武器不會壞、血量不會掉到 30 以下
   demoMode = query.has('demo');
-  buildHud(status, devMode);
+  // 測試模式（網址帶 dev）：直接給一整組測試武器，方便測戰鬥
+  const devMode = query.has('dev');
+  buildHud(devMode);
   // 耐久只在「打中怪」時扣，揮空不扣。一次揮擊掃到好幾隻、或一發打中好幾隻，都只算一下。
   // 例外：消耗品（爆裂彈、燃燒瓶、黑洞、垃圾、陷阱、補給品）用一次就少一個，不管有沒有打中。
   game.events.on('player:attack', ({ weapon }) => {
@@ -114,55 +107,72 @@ export async function init(g) {
   game.events.on('gate:hit', ({ weapon }) => { if (weapon) game.inventory.use(weapon); });
   game.events.on('weapon:broken', ({ weapon }) => { if (weapon?.breakTip) toast(weapon.breakTip); });
   // 山頂的熔爐長在魔王背上：進場時提醒一次
-  game.events.on('zone:entered', ({ zone }) => { if (zone?.id === 'tier4') toast('🔥 熔爐在魔王背上，繞後按 F'); });
+  game.events.on('zone:entered', ({ zone }) => {
+    if (zone?.id === 'tier4') toast(`🔥 祭壇在魔王背後，繞過去按 F 換裝備（身上 ◆ ${getBalance()}）`);
+  });
   game.events.on('weapon:upgraded', renderBar);
+  // 拿到魔晶就把右下角的入口重新畫一次（夠不夠換東西會跟著變）
+  game.events.on('crystal:gained', renderBar);
+  // 錢包一變（打怪掉晶、祭壇成交）就更新祭壇上的價格能不能買
+  game.events.on('crystal:changed', () => altar?.refresh());
   // 打贏後會顯示圖鑑，把武器欄收起來才不會蓋住
   game.events.on('game:won', () => { bar.style.display = 'none'; });
   // 用了一次滑翔或彈跳道具：扣耐久
   game.events.on('item:used', ({ weapon }) => game.inventory.use(weapon));
   // 盾牌擋下一次攻擊：也扣一點耐久（乙發出）
   game.events.on('player:blocked', ({ weapon }) => game.inventory.use(weapon));
-  if (query.get('dev') === '2') devSet = DEV_SPECIALS;
-  if (query.get('dev') === '3') devSet = DEV_SOFT;
-  else if (!devMode && !query.has('empty')) devSet = STARTER_WEAPONS;
-  if (devMode || devSet === STARTER_WEAPONS) giveDevWeapons();
+  if (devMode === '2') devSet = DEV_SPECIALS;
+  else if (devMode === '3') devSet = DEV_SOFT;
+  // 開場裝備：一套做好的武器與道具，直接拿在手上（不需要鍛造）
+  if (devMode) giveWeapons(devSet);
+  else if (!query.has('empty')) giveWeapons(STARTER_KIT);
   refresh();
-  // 卡關保險（rescue.js）：在關卡前待太久又沒有能過關的東西，就送一個
+  // 卡關保險（rescue.js）：在關卡前待太久又沒有能過關的東西，會掉一個下來
   initRescue(game, { makeWeapon, toast });
+  // 打題（quiz/）：魔王開打前先抽一題，記下玩家熟不熟這幾條投資觀念
+  initQuiz(game);
+  game.events.on('game:won', () => {
+    if (altar?.isOpen) altar.close();
+  });
 }
 
 const CONSUMED_ON_USE = ['explode', 'burn', 'pull', 'dud', 'trap', 'heal'];
 let devSet = DEV_WEAPONS;
 let demoMode = false;
-function giveDevWeapons() {
-  for (const data of devSet) {
+function giveWeapons(list) {
+  for (const data of list) {
     if (game.inventory.weapons.length >= MAX_WEAPONS) break;
     if (game.inventory.weapons.some((w) => w.name === data.name)) continue;
     game.inventory.add(makeWeapon(data));
   }
 }
 
-// 鍛造完成：把 AI 的結果變成武器放進武器欄，並拿在手上。滿了就丟掉最快壞的那一把。
-function addForgedWeapon(info, imageUrl) {
+// 祭壇成交：扣魔晶、把裝備做成武器放進武器欄並拿在手上。滿了就丟掉最弱的那一把一般武器。
+// 回傳給祭壇畫面用的結果：{ ok, message }。
+function buyItem(item) {
   const inv = game.inventory;
-  const weapon = makeWeapon({
-    name: info.weapon_name, kind: info.weapon_kind, element: info.element, attackStyle: info.attack_style,
-    attack: info.attack, skillName: info.skill_name, imageUrl, use: info.use, mode: info.mode, item: info.item, effect: info.effect,
-  });
-  weapon.skillDesc = info.skill_desc;
-  if (inv.weapons.length >= MAX_WEAPONS) {
-    // 武器不會壞了，所以不再丟「最快壞的」：丟攻擊力最低的一般武器，過關要用的道具（滑翔、上升）盡量留著
+  if (!item.repeatable && inv.weapons.some((w) => w.name === item.name)) {
+    return { ok: false, message: `${item.name} 已經在武器欄裡了` };
+  }
+  if (getBalance() < item.cost) return { ok: false, message: `魔晶不夠：還要 ◆ ${item.cost - getBalance()}` };
+  if (!item.repeatable && inv.weapons.length >= MAX_WEAPONS) {
     const plain = inv.weapons.filter((w) => w.use === 'weapon' && !w.effect);
     const drop = (plain.length ? plain : inv.weapons).reduce((a, b) => (b.attack < a.attack ? b : a));
     inv.remove(drop);
     toast(`武器欄滿了，丟掉了最弱的「${drop.name}」`);
   }
-  inv.add(weapon);
+  if (!spendCrystals(item.cost)) return { ok: false, message: '魔晶不夠' };
+  const weapon = makeWeapon({ ...item });
+  if (!inv.add(weapon)) {
+    // 少了這個 bug 就會默默吃掉魔晶，所以留一條路把錢還回去
+    console.error('祭壇：武器欄放不進新裝備', weapon);
+    game.events.emit('altar:refund', { amount: item.cost });
+    return { ok: false, message: '武器欄滿了，先丟掉一把再來' };
+  }
   inv.select(inv.weapons.indexOf(weapon));
-  if (weapon.effect) toast(weapon.effect === 'heal' ? `${EFFECT_TIP.heal}（一次 +${healAmount(weapon)}，可以吃 ${weapon.durability} 次）` : EFFECT_TIP[weapon.effect]);
-  else if (weapon.use === 'glide') toast('🪂 滑翔道具：拿在手上，跳起來後按住空白鍵就能飄');
-  else if (weapon.use === 'bounce') toast({ place: '🛝 放置道具：按攻擊鍵放在地上，踩上去會彈起來', climb: '🪜 攀爬道具：面對岩壁按攻擊鍵架上去，往前走就能爬', back: '🚀 飛行道具：拿著它按住空白鍵往上飛' }[weapon.mode] || '🌀 彈跳道具：拿在手上跳，會跳得特別高');
-  return weapon;
+  altar?.refresh();
+  // 提示交給祭壇畫面發（成交後它會自己 render 並依照結果顯示），這裡只回結果
+  return { ok: true, message: `${CURRENCY.icon} 交換了「${item.name}」` };
 }
 
 function toast(text) {
@@ -174,7 +184,7 @@ function toast(text) {
 }
 
 // 空手提示：每次變成空手時閃 3 秒就自己消失，不要一直擋在畫面中間。
-// 開場畫面還在、或鍛造面板開著的時候不算時間也不顯示。
+// 開場畫面還在、或祭壇開著的時候不算時間也不顯示。
 const START_HINT_MS = 3000;
 let hintLeft = START_HINT_MS;
 let hintTick = 0;
@@ -187,7 +197,7 @@ function updateStartHint() {
   const empty = game.inventory.weapons.length === 0;
   if (empty && !wasEmpty) hintLeft = START_HINT_MS; // 剛變成空手（開場，或武器全壞了）：重新閃一次
   wasEmpty = empty;
-  const busy = (panel && panel.isOpen) || document.getElementById('hud-intro')?.childElementCount > 0;
+  const busy = (altar && altar.isOpen) || quizOpen() || document.getElementById('hud-intro')?.childElementCount > 0;
   const show = empty && !busy && hintLeft > 0;
   if (show) hintLeft -= Math.min(passed, 100);
   startHint.hidden = !show;
@@ -196,11 +206,13 @@ function updateStartHint() {
 export function update(dt = 0) {
   updateStartHint();
   if (demoMode && game.player?.alive && game.player.hp < 30) game.player.hp = 30;
+  // 魔晶的飛行動畫與右上角提示：暫停時也讓它跑完，不然會卡在半空中
+  updateCrystals(dt);
   const { input } = game;
-  // 鍛造面板開著的時候遊戲是暫停的，這裡仍然會被呼叫
-  // 玩家按 Esc 暫停時不開鍛造面板，不然面板會蓋在暫停畫面底下
-  if (input.pressed('KeyF') && !game.userPaused) toggleForge();
-  else if (input.pressed('Escape')) panel.close();
+  // 祭壇開著的時候遊戲是暫停的，這裡仍然會被呼叫
+  // 玩家按 Esc 暫停、或正在打題時不開祭壇，不然面板會蓋在暫停／題目底下
+  if (input.pressed('KeyF') && !game.userPaused && !quizOpen()) toggleAltar();
+  else if (input.pressed('Escape') && altar?.isOpen) altar.close();
   faceFlatToCamera();
   updateRescue(dt);
   if (game.paused) return;
@@ -279,7 +291,6 @@ export function makeWeapon(data) {
     imageUrl: data.imageUrl || symbolImage(EFFECT_ICON[effect] || (data.use === 'bounce' && MODE_ICON[data.mode]) || USE_ICON[data.use] || STYLE_ICON[data.attackStyle]),
     modelUrl: data.modelUrl || '',
     is3D: false, // 立體模型載入完成後變成 true
-    modelPending: false, // 立體模型正在後端製作中
     object3D: null,
   };
   nextId += 1;
@@ -304,19 +315,14 @@ function symbolImage(symbol) {
   return c.toDataURL('image/png');
 }
 
-// 鍛造只能在鍛造爐旁邊。回傳主角身邊 3.5 公尺內最近的爐子，沒有就是 null；場景還沒有爐子時回傳 undefined（不限制）
-const FORGE_RANGE = 3.5;
-const NEED_HINT = {
-  smash: '鍛造精靈：「前面的大石頭要用敲的。找個又硬又重的東西來！」',
-  bounce: '鍛造精靈：「這面岩壁太高了。找個有彈性、能彈起來的東西！」',
-  glide: '鍛造精靈：「斷崖跳不過去。找個撐得開、能兜風的東西，例如雨傘！」',
-};
-function nearbyForge() {
+// 祭壇：每一層都有一座（原本的鍛造爐換成祭壇），要走到旁邊才能換裝備。範圍內最近的祭壇，沒有就是 null。
+const ALTAR_RANGE = 4.2;
+function nearbyAltar() {
   const forges = game.world?.forges;
   if (!forges?.length || !game.player) return undefined;
   const p = game.player.position;
   let best = null;
-  let bestDist = FORGE_RANGE;
+  let bestDist = ALTAR_RANGE;
   for (const f of forges) {
     const d = Math.hypot(f.x - p.x, f.z - p.z, (f.y ?? 0) - p.y);
     if (d <= bestDist) {
@@ -327,14 +333,13 @@ function nearbyForge() {
   return best;
 }
 
-function toggleForge() {
-  const near = nearbyForge();
-  if (!panel.isOpen && near === null) {
-    toast('要到鍛造爐旁邊才能鍛造，找發著橘光的爐子');
+function toggleAltar() {
+  const near = nearbyAltar();
+  if (!altar.isOpen && near === null) {
+    toast('要到祭壇旁邊才能交換裝備，找發著藍光的祭壇');
     return;
   }
-  if (!panel.isOpen && near?.need) toast(NEED_HINT[near.need]);
-  panel.toggle();
+  altar.toggle();
 }
 
 // 武器的模型。先放一片貼著武器圖的平面（立刻就有），有立體模型的話載入完成後換上去。
@@ -603,41 +608,40 @@ function refresh() {
 }
 
 // ---------- 畫面上的資訊 ----------
-function buildHud(status, devMode) {
+function buildHud(devMode) {
   const root = document.getElementById('hud-forge');
+  // 魔晶錢包、打怪掉落的提示（crystals.js）
+  initCrystals(game);
   bar = document.createElement('div');
   bar.className = 'f-bar';
   // 武器欄可以用點的（手機沒有數字鍵）
   bar.addEventListener('click', (e) => {
     const slot = e.target.closest('[data-i]');
     if (slot) game.inventory.select(Number(slot.dataset.i));
-    else if (e.target.closest('.f-forgebtn')) toggleForge();
+    else if (e.target.closest('.f-forgebtn')) toggleAltar();
   });
   root.appendChild(bar);
 
   startHint = document.createElement('div');
   startHint.className = 'f-starthint';
-  startHint.innerHTML = '<span class="f-title">隨手神兵 <small>Handy Arsenal</small></span>赤手空拳打不贏的！<br>' + (matchMedia('(pointer: coarse)').matches ? '點右下角的 <b>鍛造</b>' : '按 <b>F</b> 或點 <b>鍛造</b>') + '，拍一樣東西或畫一把武器';
+  startHint.innerHTML = '<span class="f-title">隨手神兵 <small>Handy Arsenal</small></span>赤手空拳打不贏的！<br>'
+    + (matchMedia('(pointer: coarse)').matches ? '點右下角的 <b>祭壇</b>，用魔晶交換裝備' : '打倒怪物掉 <b>魔晶</b>，到祭壇按 <b>F</b> 交換裝備');
   root.appendChild(startHint);
 
   toasts = document.createElement('div');
   toasts.className = 'f-toasts';
   root.appendChild(toasts);
 
-  panel = createForgePanel({
-    // 鍛造進度：reading 讀圖中 → drawing 畫武器圖中（已知道是什麼）→ done 完成｜failed 失敗。給過場和音效用
-    onStage: (stage, data) => game.events.emit('forge:stage', { stage, ...data }),
+  // 祭壇交換所：走過去按 F 打開，選裝備、扣魔晶（altar.js）
+  altar = createAltar({
     root,
-    canForge: status.forge,
-    canModel3d: status.model3d,
-    onWeapon: addForgedWeapon,
-    getNeed: () => nearbyForge()?.need || '',
-    onModel: (weapon, url) => setWeaponModel(weapon, url),
-    onHold: (weapon, hold) => setHoldInfo(weapon, hold),
-    onPendingChange: renderBar,
+    items: SHOP_ITEMS,
+    getCrystals: getBalance,
+    isOwned: (item) => game.inventory.weapons.some((w) => w.name === item.name),
+    onBuy: buyItem,
     onToggle(open) {
       game.paused = open;
-      game.events.emit(open ? 'forge:open' : 'forge:close', {});
+      game.events.emit(open ? 'altar:open' : 'altar:close', {});
       if (!open) {
         // 關掉面板後焦點如果還留在輸入框或按鈕上，鍵盤會被當成在打字、主角不會動，所以把焦點還給遊戲畫面
         document.activeElement?.blur?.();
@@ -650,7 +654,6 @@ function buildHud(status, devMode) {
       renderBar();
     },
     toast,
-    devRefill: devMode ? giveDevWeapons : null,
   });
 }
 
@@ -671,12 +674,6 @@ function renderBar() {
       if (!WEAPONS_BREAK && !w.breakable) slot.querySelector('.f-dur').hidden = true;
       slot.querySelector('.f-dur > div').style.width = `${(w.durability / w.maxDurability) * 100}%`;
       slot.title = w.effect ? `${w.name}（${EFFECT_LABEL[w.effect]}）` : `${w.name}（${STYLE_LABEL[w.attackStyle]}，攻擊 ${w.attack}）`;
-      if (w.modelPending) {
-        const tag = document.createElement('div');
-        tag.className = 'f-pending';
-        tag.textContent = '雕刻中';
-        slot.appendChild(tag);
-      }
     }
     const key = document.createElement('span');
     key.className = 'f-key';
@@ -694,9 +691,10 @@ function renderBar() {
   bar.appendChild(name);
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'f-forgebtn';
-  btn.innerHTML = '<b>鍛造</b><span>F</span>';
+  const cheapest = Math.min(...SHOP_ITEMS.filter((it) => it.repeatable || !inv.weapons.some((w) => w.name === it.name)).map((it) => it.cost));
+  btn.className = `f-forgebtn${getBalance() >= cheapest ? ' f-ready' : ''}`;
+  btn.innerHTML = `<b>祭壇</b><span>${CURRENCY.icon} ${getBalance()}</span>`;
   bar.appendChild(btn);
-  // 身上沒有武器、鍛造台也沒開的時候，提醒玩家去鍛造
+  // 身上沒有武器、祭壇也沒開的時候，提醒玩家去換裝備
   updateStartHint();
 }

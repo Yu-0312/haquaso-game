@@ -153,7 +153,7 @@ export async function init(g) {
   stats.startAt = game.time;
   game.combatTimeScale = 1;
   // 復活、開鍛造台：慢動作直接結束，不留到之後
-  for (const event of ['player:revived', 'player:died', 'forge:open']) game.events.on(event, () => { slowLeft = 0; game.combatTimeScale = 1; });
+  for (const event of ['player:revived', 'player:died', 'forge:open', 'altar:open']) game.events.on(event, () => { slowLeft = 0; game.combatTimeScale = 1; });
   showTip('看名牌<b>「怕什麼」</b>', 4);
 }
 
@@ -815,12 +815,38 @@ function onPlayerAttack({ weapon, origin, facing }) {
     if (origin.y > m.position.y + m.height || origin.y + 2 < m.position.y + m.body.position.y) continue;
     inReach.push({ m, dist });
   }
-  // 近戰打到範圍內的每一隻
-  for (const { m } of inReach) {
-    const dir = new THREE.Vector3(m.position.x - origin.x, 0, m.position.z - origin.z).normalize();
-    hitMonster(m, weapon, null, dir);
+  // 近戰打到怪之前要先打一題：答對這一下照常命中，答錯（或沒答）這一下落空，而且吃一點傷害。
+  // 冷卻時間內不再跳題，連續揮擊不會被題目卡住。
+  if (quizBlocking()) return;
+  const dirOf = (m) => new THREE.Vector3(m.position.x - origin.x, 0, m.position.z - origin.z).normalize();
+  if (inReach.length && attackQuizReady() && game.quiz?.askAttack) {
+    const first = inReach[0].m;
+    const handled = game.quiz.askAttack(first, (right) => {
+      attackQuiz = { right, at: performance.now() };
+      if (!right) {
+        showText(first, '打題沒過，這一下落空', 'c-miss');
+        return;
+      }
+      for (const { m } of inReach) {
+        if (m.alive && m.zone === game.player.zone) hitMonster(m, weapon, null, dirOf(m));
+      }
+    });
+    if (handled) return;
   }
+  for (const { m } of inReach) hitMonster(m, weapon, null, dirOf(m));
 }
+
+// 打題的節奏：剛答完的 1.2 秒內不再跳題（免得連按兩下又彈一題）；沒過的 0.5 秒內不再多扣血。
+const ATTACK_QUIZ_GRACE = 1200;
+const ATTACK_QUIZ_COOLDOWN = 500;
+let attackQuiz = { at: -Infinity, right: true };
+function attackQuizReady() {
+  return performance.now() - attackQuiz.at > ATTACK_QUIZ_GRACE;
+}
+function quizBlocking() {
+  return !attackQuiz.right && performance.now() - attackQuiz.at < ATTACK_QUIZ_COOLDOWN;
+}
+
 
 // 打中一隻怪。point：打到的位置（沒有就用怪物身體中間），dir：攻擊的方向（水平）
 // fromEffect：這一下是特殊效果自己算出來的傷害（爆炸的範圍、火焰瓶砸中），不要再轉回去觸發效果
@@ -840,7 +866,10 @@ function hitMonster(m, weapon, point, dir, fromEffect = false) {
   // 屬性效果會改這一下的傷害（破甲、暴擊、碎冰、標記引爆、腐蝕）
   const { damage, multiplier, notes } = beforeHit(m, weapon, calcDamage(weapon, target));
   m.hp = Math.max(0, m.hp - damage);
-  if (m.type === 'boss' && m.hp > 0) syncBossWeakness(m);
+  if (m.type === 'boss' && m.hp > 0 && syncBossWeakness(m)) {
+    // 換殼會吼叫、取消還沒落下的攻擊；這個空檔順便打一題，答對取得幾秒「看破」
+    game.events.emit('boss:quiz', { monster: m });
+  }
   playHitFx(m, weapon, multiplier, at, flat, damage);
   showDamage(m, damage, multiplier);
   trackStreak(m, multiplier);

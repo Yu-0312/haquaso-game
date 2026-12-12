@@ -129,6 +129,7 @@ export function createCameraRig(game, player, { cameraSolids, boulder, fadeCanop
   });
   // 需要游標的介面打開時放開指標。打擊停頓也會短暫暫停，所以暫停要持續一段時間才算。
   game.events.on('forge:open', releasePointer);
+  game.events.on('altar:open', releasePointer);
   for (const name of ['game:won', 'game:lost', 'player:died']) {
     game.events.on(name, () => {
       ended = true;

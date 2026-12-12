@@ -56,8 +56,7 @@ let startHandled = false;
 let startWait = 0.25;
 let selectedWeapon;
 let currentZone;
-let forgeOpened = false;
-let forgeStage = null;
+let altarOpened = false;
 let motionSample = null;
 let motionReady = false;
 let motionSuppressedUntil = 0;
@@ -1178,25 +1177,19 @@ export async function init(g) {
       thud(118, 0.055, 0.1, { delay: 0.005 });
     }, 0.3);
   } };
-  // 窄螢幕的鍛造面板可能頂到右上角，暫時收起聲音鈕以讓出關閉按鈕。
-  game.events.on('forge:open', () => {
+  // 窄螢幕的祭壇面板可能頂到右上角，暫時收起聲音鈕以讓出關閉按鈕。
+  game.events.on('altar:open', () => {
     finisherAudio.end();
-    if (!forgeOpened) interaction('forge-open');
-    forgeOpened = true;
+    if (!altarOpened) interaction('forge-open');
+    altarOpened = true;
     closeSettings();
     button.hidden = true;
     if (hud.contains(document.activeElement)) document.activeElement.blur();
   });
-  game.events.on('forge:close', () => {
-    if (forgeOpened) interaction('forge-close');
-    forgeOpened = false;
+  game.events.on('altar:close', () => {
+    if (altarOpened) interaction('forge-close');
+    altarOpened = false;
     button.hidden = ended;
-  });
-  game.events.on('forge:stage', ({ stage }) => {
-    if (stage === forgeStage) return;
-    forgeStage = stage;
-    if (['reading', 'drawing', 'failed'].includes(stage)) interaction(stage, 0.15);
-    // 成功沿用 weapon:added；同一次鍛造不再疊第二段完成旋律。
   });
   refreshButton();
   window.addEventListener('pointerdown', unlock, true);

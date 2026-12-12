@@ -392,22 +392,13 @@ async function checkInteractions() {
   emit('weapon:upgraded', { weapon: removed }, false, '已不在武器欄的模型完成不可播放成形');
 
   events.game.paused = true;
-  emit('forge:open', {}, true, '打開鍛造台應有提示，即使遊戲已暫停');
-  emit('forge:open', {}, false, '鍛造開啟狀態重送不可疊音');
-  for (const stage of ['reading', 'drawing']) {
-    emit('forge:stage', { stage }, true, `${stage}第一次進入應有提示`);
-    emit('forge:stage', { stage }, false, `${stage}進度重送不可重播`);
-  }
+  emit('altar:open', {}, true, '打開祭壇應有提示，即使遊戲已暫停');
+  emit('altar:open', {}, false, '祭壇開啟狀態重送不可疊音');
   const forged = { id: 'forged', name: '完成品', attackStyle: 'smash' };
   events.game.inventory.weapons.push(forged);
-  emit('weapon:added', { weapon: forged }, true, '武器加入背包應有完成提示');
-  emit('forge:stage', { stage: 'done', weapon: forged }, false, 'done不得和weapon:added重複播放完成提示');
-  emit('forge:stage', { stage: 'done', weapon: forged }, false, '完成進度重送仍應安靜');
-  emit('forge:stage', { stage: 'reading' }, true, '下一次鍛造可重新播放進度提示');
-  emit('forge:stage', { stage: 'failed' }, true, '鍛造失敗應有提示');
-  emit('forge:stage', { stage: 'failed' }, false, '同次鍛造失敗重送不重播');
-  emit('forge:close', {}, true, '關閉鍛造台應有提示');
-  emit('forge:close', {}, false, '重複關閉不重播');
+  emit('weapon:added', { weapon: forged }, true, '交換到的武器加入背包應有提示');
+  emit('altar:close', {}, true, '關閉祭壇應有提示');
+  emit('altar:close', {}, false, '重複關閉不重播');
   events.game.paused = false;
   events.game.player.currentAction = 'fall'; events.game.player.grounded = false;
   events.frames(3, (p) => { p.position.y -= 0.4; });
@@ -694,8 +685,7 @@ async function checkSoundDesign() {
       ['weapon:changed', { weapon }], ['weapon:added', { weapon }], ['weapon:upgraded', { weapon }], ['weapon:broken', { weapon }],
       ['gate:hit', { weapon }], ['gate:opened', {}], ['item:used', { weapon: { use: i % 2 ? 'glide' : 'bounce' } }],
       ['zone:entered', { zone: { id: i % 2 ? 'tier2' : 'tier4' } }],
-      ['forge:open', {}], ['forge:stage', { stage: 'reading' }], ['forge:stage', { stage: 'drawing' }],
-      ['forge:stage', { stage: 'failed' }], ['forge:close', {}], ['player:fell', {}],
+      ['altar:open', {}], ['altar:close', {}], ['player:fell', {}],
     ]) burst.game.events.emit(name, data);
     burst.game.audio.playForgeHammer(weapon.element);
     for (const effect of effects) burst.game.audio.playEffect(effect);
@@ -1504,9 +1494,9 @@ async function checkAudio() {
   assert.equal(h.panel.hidden, true, '焦點離開應收起面板');
   await h.button.dispatch('click'); await h.window.dispatch('blur');
   assert.equal(h.panel.hidden, true, '離開視窗應收起面板');
-  await h.button.dispatch('click'); h.game.events.emit('forge:open', {});
+  await h.button.dispatch('click'); h.game.events.emit('altar:open', {});
   assert.equal(h.panel.hidden, true); assert.equal(h.button.hidden, true);
-  h.game.events.emit('forge:close', {}); h.audio.update(0.016);
+  h.game.events.emit('altar:close', {}); h.audio.update(0.016);
   assert.equal(h.button.hidden, false);
   h.game.paused = true; h.audio.update(0.016); h.button.focus();
   let introTab = 0;
@@ -1524,7 +1514,7 @@ async function checkAudio() {
   await h.mute.dispatch('click');
   assert.equal(h.button.textContent, '🔇'); assert.equal(h.mute.attributes['aria-pressed'], 'true');
   await h.mute.dispatch('click');
-  results.push('面板焦點、Escape／失焦／鍛造收起、解除滑鼠鎖定、真實 core.input 不穿透、開場按鈕相容');
+  results.push('面板焦點、Escape／失焦／祭壇收起、解除滑鼠鎖定、真實 core.input 不穿透、開場按鈕相容');
 
   h.document.hidden = true; await h.document.dispatch('visibilitychange'); ctx.advance(0.03);
   assert.equal(ctx.state, 'suspended'); assert.equal(master.gain.value, 0);

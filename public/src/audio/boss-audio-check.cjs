@@ -33,14 +33,14 @@ async function checkBossAudio() {
     assert.ok(ctx.sources.every((source) => !source.active));
     assert.ok(ctx.maxActive <= 24);
   }
-  for (const reason of ['hidden', 'forge', 'mute', 'zero']) {
+  for (const reason of ['hidden', 'altar', 'mute', 'zero']) {
     const h = await makeAudioHarness(); await h.window.dispatch('pointerdown', { target: h.canvas }); await h.assets.flush();
     const ctx = h.contexts[0]; h.game.events.emit('monster:died', { monster: { type: 'boss' } }); ctx.advance(0.7);
     const before = ctx.sources.length;
     h.game.events.emit('combat:finisher:start', { boss: true, weapon: { attackStyle: 'smash' }, duration: 7.3 });
     const phrase = ctx.sources.slice(before);
     if (reason === 'hidden') { h.document.hidden = true; await h.document.dispatch('visibilitychange'); }
-    if (reason === 'forge') h.game.events.emit('forge:open', {});
+    if (reason === 'altar') h.game.events.emit('altar:open', {});
     if (reason === 'mute') await h.mute.dispatch('click');
     if (reason === 'zero') { h.effects.value = '0'; await h.effects.dispatch('input'); }
     ctx.advance(0.03);
@@ -49,7 +49,7 @@ async function checkBossAudio() {
     assert.equal(ctx.sources.length, end);
   }
   return ['六武器Boss聲段跟真分鏡主擊4.25–4.62秒、岩甲5.05秒、尾6.2秒，最多六聲部並保留一次完整勝利素材',
-    'Boss終局白名單只允許舞台聲段，不恢復普通出手；隱藏／鍛造／靜音／音效0取消所有預排聲源'];
+    'Boss終局白名單只允許舞台聲段，不恢復普通出手；隱藏／祭壇／靜音／音效0取消所有預排聲源'];
 }
 module.exports = { checkBossAudio };
 if (require.main === module) {

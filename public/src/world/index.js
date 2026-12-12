@@ -488,9 +488,16 @@ function createPlayer({ model, handSlot, backSlot, poseEquipment, mixer, actions
       currentAction = name;
       return duration;
     },
+    // 打題答錯的「看破」時效：幾秒內魔王擋不住翻滾，但這一下照樣會痛
+    grantInvulnerable(seconds = 0) {
+      invulnerable = Math.max(invulnerable, Math.max(0, Number(seconds) || 0));
+    },
     takeDamage(amount) {
-      if (!p.alive || (roll && roll.elapsed < ROLL_INVULNERABLE)) return;
-      if (invulnerable > 0 && amount > 0) return;
+      if (!p.alive) return;
+      // 打題答錯時的懲罰：無敵時間（翻滾、復活保護）擋不住這一下
+      const piercing = game?.quizPierce === true;
+      if (!piercing && roll && roll.elapsed < ROLL_INVULNERABLE) return;
+      if (!piercing && invulnerable > 0 && amount > 0) return;
       if (amount > 0 && p.hp - amount <= 0) {
         // 致命傷：在這一層的紀錄點復活、血量回滿，不發 player:died（隊長 12/6 決定：不限次數，展示時不讓人卡關）。
         reviveReady = false;

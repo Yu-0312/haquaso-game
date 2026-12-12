@@ -157,6 +157,8 @@ export function initTouchControls(game, root, dragCamera) {
   });
   game.events.on('forge:open', syncVisibility);
   game.events.on('forge:close', syncVisibility);
+  game.events.on('altar:open', syncVisibility);
+  game.events.on('altar:close', syncVisibility);
   game.events.on('weapon:changed', ({ weapon }) => {
     const placing = canPlace(weapon);
     attackButton.textContent = placing ? '放' : '攻擊';

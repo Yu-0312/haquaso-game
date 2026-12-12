@@ -206,7 +206,7 @@ export function createUtilityVfx(game, { reducedMotion } = {}) {
   }
   function listen(name, fn) { const off = game.events?.on(name, fn); if (typeof off === 'function') offs.push(off); }
   listen('item:used', itemUsed);
-  for (const event of ['weapon:changed', 'zone:entered', 'player:fell', 'forge:open']) listen(event, clear);
+  for (const event of ['weapon:changed', 'zone:entered', 'player:fell', 'forge:open', 'altar:open']) listen(event, clear);
   for (const event of ['player:died', 'game:won', 'game:lost']) listen(event, () => { ended = true; clear(); });
   const onVisibility = () => { if (hidden()) clear(); };
   if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', onVisibility);

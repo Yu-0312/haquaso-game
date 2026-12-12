@@ -179,10 +179,10 @@ export function initFx(g) {
     trail.mesh.material.uniforms.tint.value.copy(elementColor(weapon.element)); trail.mesh.visible = true;
     trail.mesh.material.uniforms.opacity.value = 0;
   });
-  game.events.on('forge:open', () => {
+  game.events.on('altar:open', () => {
     forgeOpen = true;
   });
-  game.events.on('forge:close', () => {
+  game.events.on('altar:close', () => {
     forgeOpen = false;
   });
   for (const event of ['game:won', 'game:lost', 'player:died']) {

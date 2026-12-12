@@ -1,5 +1,5 @@
 // 甲：關卡需求圖示。走到還沒過的機關（裂石、岩壁、斷崖）前面，機關上方浮一個大圖示說它要哪一類東西：
-// 敲擊＝錘子、上升＝彈簧加向上箭頭、滑翔＝傘。身上沒有對的東西→旁邊小小的「F＋熔爐」表示去鍛造；
+// 敲擊＝錘子、上升＝彈簧加向上箭頭、滑翔＝傘。身上沒有對的東西→旁邊小小的「F＋祭壇」表示去換裝備；
 // 有→改成該按的鍵帽（不在手上時先顯示它在第幾格）。圖示全部用 SVG 自己畫，沒有外部素材。
 import * as THREE from 'three';
 
@@ -41,14 +41,14 @@ export function createGuideIcons(game, player, root) {
   const point = new THREE.Vector3();
   let shownKey = '';
   let suppressed = false;
-  game.events.on('forge:open', () => { suppressed = true; });
-  game.events.on('forge:close', () => { suppressed = false; });
+  game.events.on('altar:open', () => { suppressed = true; });
+  game.events.on('altar:close', () => { suppressed = false; });
 
   function render(need, weapon, slot, held) {
     const touch = root.classList.contains('w-touch-enabled');
     let action;
     if (!weapon) {
-      action = `<kbd class="w-key">${touch ? '鍛造' : 'F'}</kbd><span class="w-need-forge">${ICONS.forge}</span>`;
+      action = `<kbd class="w-key">${touch ? '祭壇' : 'F'}</kbd><span class="w-need-forge">${ICONS.forge}</span>`;
     } else {
       const [key, touchKey, hold] = useKey(weapon, need);
       const slotCap = held ? '' : `<kbd class="w-key">${slot + 1}</kbd><i>›</i>`;

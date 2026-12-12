@@ -1,12 +1,12 @@
-// 開場只控制自己的畫面、暫停與公開輸入介面，不改動世界或鍛造模組。
+// 開場只控制自己的畫面、暫停與公開輸入介面，不改動世界或武器模組。
 // 整段只有一張標題卡，按一下就開始玩：故事和操作說明都拿掉，只留一行按鍵提示。
 // （試玩的人反映「前面太多說明」。下面故事卡、操作卡的程式留著但不會走到。）
 const STORIES = [
   '魔王熔渣魔把世界上的武器全吞了。你是鍛造學徒，身上只剩幾把舊傢伙。',
 ];
 const CHAPTERS = ['武器消失的夜晚'];
-// 第二張故事（鍛造精靈與鍛造爐）和操作說明併在最後一張。
-const FORGE_STORY = '鍛造精靈能把「螢幕外的世界」的東西變成神兵：走到發橘光的鍛造爐按 F，拍照或畫圖。';
+// 第二張故事（打怪掉魔晶、到祭壇交換裝備）和操作說明併在最後一張。
+const FORGE_STORY = '打倒的怪物會掉下「魔晶」。走到發藍光的祭壇按 F，魔晶夠就能直接交換更好的裝備。';
 const CARD_COUNT = STORIES.length + 1;
 let game;
 let overlay;
@@ -61,9 +61,9 @@ function render() {
       <p class="c-intro-eyebrow">一件日常物品，一場山頂冒險</p>
       <h1 id="c-intro-heading" class="c-intro-title">隨手神兵</h1>
       <p class="c-intro-subtitle" lang="en">Handy Arsenal</p>
-      <p class="c-intro-tagline">畫一把、或拍下身邊的東西，鍛造成你的武器</p>
+      <p class="c-intro-tagline">打怪掉魔晶，到祭壇換裝備，帶口神兵上山</p>
       <button class="c-intro-primary" type="button" data-action="play">開始<span aria-hidden="true"> →</span></button>
-      <p class="c-intro-footnote">${matchMedia('(pointer: coarse)').matches ? '左搖桿移動・右邊按鈕攻擊・點「鍛造」' : 'WASD 移動・J 或左鍵攻擊・1–8 換武器・F 鍛造'}</p>`;
+      <p class="c-intro-footnote">${matchMedia('(pointer: coarse)').matches ? '左搖桿移動・右邊按鈕攻擊・點「祭壇」' : 'WASD 移動・J 或左鍵攻擊・1–8 換武器・F 祭壇'}</p>`;
   } else if (step < STORIES.length) {
     card.innerHTML = `
       <div class="c-intro-chapter"><span class="c-intro-number">0${step + 1}</span><span>${CHAPTERS[step]}</span></div>
@@ -81,10 +81,10 @@ function render() {
           <div><dt>滑鼠</dt><dd>轉視角</dd></div>
           <div><dt>Space ／ Shift</dt><dd>跳 ／ 翻滾</dd></div>
           <div><dt>J ／ 左鍵</dt><dd>攻擊</dd></div>
-          <div><dt>F</dt><dd>在鍛造爐旁鍛造</dd></div>
+          <div><dt>F</dt><dd>在祭壇旁交換裝備</dd></div>
           <div><dt>1–8</dt><dd>換武器或道具</dd></div>
         </dl></section>
-        <section><h2>手機與平板</h2><p>左搖桿移動，右半邊拖曳轉視角。</p><p>右邊按鈕攻擊、跳、翻滾；靠近鍛造爐點鍛造按鈕。</p></section>
+        <section><h2>手機與平板</h2><p>左搖桿移動，右半邊拖曳轉視角。</p><p>右邊按鈕攻擊、跳、翻滾；靠近祭壇點祭壇按鈕。</p></section>
       </div>
       <button class="c-intro-primary" type="button" data-action="play">出發，上山！<span aria-hidden="true"> →</span></button>`;
     card.querySelector('h1').textContent = FORGE_STORY;

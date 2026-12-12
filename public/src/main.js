@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { game } from './core/game.js';
 import { createInput } from './core/input.js';
 import { initPause } from './core/pause.js';
+import { initBridge } from './core/bridge.js';
 import * as world from './world/index.js';
 import * as forge from './forge/index.js';
 import * as combat from './combat/index.js';
+import * as quiz from './quiz/index.js';
 import * as audio from './audio/index.js';
 import * as intro from './intro/index.js';
-import * as cutscene from './cutscene/index.js';
 
 const canvas = document.getElementById('game-canvas');
 
@@ -52,8 +53,10 @@ async function start() {
     }
   }
 
+  // 回報進度給 LevelVest（打完一層、打贏魔王時寫 localStorage；單獨開遊戲時只是無害的寫入）
+  initBridge(game);
+
   await audio.init(game);
-  await cutscene.init(game);
   await intro.init(game);
   // 放在全部模組之後：這時 game.paused 已經是開場設好的值，暫停層也會蓋在其他介面上面
   initPause(game);
@@ -70,6 +73,8 @@ async function start() {
     last = now;
     try {
       intro.update(dt);
+      // 打題的倒數要在暫停中繼續跑，所以放在 game.paused 外面（玩家自己按 Esc 的暫停不算）
+      if (!game.userPaused) quiz.updateQuiz(dt);
       if (!game.paused) {
         game.time += dt;
         world.update(dt);
@@ -77,7 +82,6 @@ async function start() {
       }
       forge.update(dt);
       audio.update(dt);
-      cutscene.update(dt);
       // 甲如果要加描邊之類的後製，設定 game.customRender 就會改用它來畫
       if (game.customRender) game.customRender();
       else game.renderer.render(game.scene, game.camera);

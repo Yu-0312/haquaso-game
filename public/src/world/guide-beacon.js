@@ -67,8 +67,8 @@ export function createGuideBeacon(game, player, entries, root) {
   let ended = false;
   let suppressed = false;
   game.events.on('game:won', () => { ended = true; });
-  game.events.on('forge:open', () => { suppressed = true; });
-  game.events.on('forge:close', () => { suppressed = false; });
+  game.events.on('altar:open', () => { suppressed = true; });
+  game.events.on('altar:close', () => { suppressed = false; });
 
   // 依狀態決定現在該去哪：沒有能過關的東西→熔爐；有→機關；過關了→上一層入口；山頂→魔王。
   function pickTarget() {
